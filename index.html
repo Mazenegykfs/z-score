@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Z-Score and T-Score Calculator</title>
+    <!-- SheetJS for reading and writing XLSX files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- FileSaver.js for saving generated files (used by XLSX.writeFile internally) -->
+    <script src="https://unpkg.com/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <style>
+        /* Global reset for consistent box-sizing and removal of default margins/paddings */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* Body styling: font, background gradient, minimum height, text color */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            display: flex; /* Use flexbox to center content */
+            align-items: center; /* Center vertically */
+            justify-content: center; /* Center horizontally */
+            padding: 20px; /* Add some padding around the content */
+        }
+
+        /* Main container for the application, with max width and centering */
+        .container {
+            max-width: 1200px;
+            width: 100%; /* Ensure it takes full width up to max-width */
+            margin: 0 auto;
+            padding: 0px; /* Removed padding here as individual sections have padding */
+        }
+
+        /* Header section styling: background, padding, border-radius, shadow, text color */
+        .header {
+            text-align: center;
+            background: linear-gradient(135deg, #ff6b6b, #feca57);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        /* Header main title styling */
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* Header subtitle styling */
+        .header h2 {
+            font-size: 1.2em;
+            font-weight: 300;
+            opacity: 0.9;
+        }
+
+        /* File upload section styling */
+        .upload-section {
+            background: linear-gradient(135deg, #48c6ef, #6f86d6);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            text-align: center;
+            display: flex; /* Use flexbox for inner alignment */
+            flex-direction: column; /* Stack items vertically */
+            align-items: center; /* Center items horizontally */
+            gap: 15px; /* Space between elements */
+        }
+
+        /* Wrapper for the custom file input button */
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        /* Hidden file input element */
+        .file-input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Custom button style for file input */
+        .file-input-button {
+            display: inline-block;
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #ff9a9e, #fecfef);
+            color: #333;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        /* Hover effect for file input button */
+        .file-input-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(0,0,0,0.2);
+        }
+
+        /* File information display */
+        .file-info {
+            margin-top: 5px; /* Adjust margin as it's now part of flex container */
+            color: white;
+            font-size: 1.1em;
+        }
+
+        /* Level select dropdown styling */
+        .level-select-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: white;
+            font-size: 1.1em;
+            font-weight: 600;
+        }
+
+        .level-select-group select {
+            padding: 10px 15px;
+            border-radius: 25px;
+            border: none;
+            background-color: rgba(255,255,255,0.9);
+            color: #333;
+            font-size: 0.9em;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .level-select-group select:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.4);
+        }
+
+        /* Results section styling, initially hidden */
+        .results-section {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 30px;
+            display: none; /* Controlled by JavaScript */
+        }
+
+        /* Results header styling */
+        .results-header {
+            background: linear-gradient(135deg, #a8edea, #fed6e3);
+            padding: 25px;
+            text-align: center;
+        }
+
+        /* Results header title */
+        .results-header h3 {
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        /* Button group layout */
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* General button styling */
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        /* Copy button specific styling */
+        .btn-copy {
+            background: linear-gradient(135deg, #ffecd2, #fcb69f);
+            color: #333;
+        }
+
+        /* Export button specific styling */
+        .btn-export {
+            background: linear-gradient(135deg, #a8edea, #fed6e3);
+            color: #333;
+        }
+
+        /* Button hover effect */
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        /* Table container for overflow scrolling */
+        .table-container {
+            overflow-x: auto;
+            padding: 30px;
+            max-height: 400px; /* Limit height and add scroll for long tables */
+            overflow-y: auto;
+        }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 10px;
+            overflow: hidden; /* Ensures border-radius applies to table */
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        /* Table header styling */
+        thead {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            position: sticky; /* Sticky header for scrolling table */
+            top: 0;
+            z-index: 10;
+        }
+
+        /* Table cell styling (header and data) */
+        th, td {
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        /* Table header specific styling */
+        th {
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer; /* Indicate sortable */
+            position: relative;
+            padding-right: 25px; /* Space for sort indicator */
+        }
+
+        th.sortable:hover {
+            background: linear-gradient(135deg, #5b6ed1, #6b5fb0); /* Darker gradient on hover */
+        }
+
+        /* Sort indicator styling */
+        th .sort-icon {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8em;
+            opacity: 0.6; /* Default hidden/faded */
+        }
+
+        th.asc .sort-icon::after {
+            content: '▲'; /* Up arrow for ascending */
+            opacity: 1;
+        }
+        th.desc .sort-icon::after {
+            content: '▼'; /* Down arrow for descending */
+            opacity: 1;
+        }
+        th:not(.asc):not(.desc) .sort-icon::after {
+            content: '↕'; /* Up-down arrow for unsorted */
+            opacity: 0.4;
+        }
+
+
+        /* Even row background color */
+        tbody tr:nth-child(even) {
+            background-color: #f8f9ff;
+        }
+
+        /* Table row hover effect */
+        tbody tr:hover {
+            background: linear-gradient(135deg, #ffeef8, #e6f3ff);
+            transform: scale(1.01);
+            transition: all 0.3s ease;
+        }
+
+        /* Statistics section layout (grid) */
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px; /* Add padding to contain stats cards */
+        }
+
+        /* Statistic card styling */
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        /* Statistic card hover effect */
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+        }
+
+        /* Statistic card title */
+        .stat-card h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+
+        /* Statistic value styling (gradient text) */
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Error message styling */
+        .error-message {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px; /* Use consistent margins */
+            box-shadow: 0 10px 25px rgba(255,107,107,0.3);
+            display: none; /* Initially hidden, controlled by JS */
+        }
+
+        /* Success message styling */
+        .success-message {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 10px; /* Use consistent margins */
+            box-shadow: 0 10px 25px rgba(0,184,148,0.3);
+            animation: slideIn 0.5s ease;
+            display: none; /* Initially hidden, controlled by JS */
+        }
+
+        /* Keyframe animation for sliding in messages */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Loading spinner container */
+        .loading {
+            display: none; /* Initially hidden, controlled by JS */
+            text-align: center;
+            padding: 20px;
+            display: flex; /* Use flexbox for centering spinner and text */
+            flex-direction: column; /* Stack vertically */
+            align-items: center; /* Center horizontally */
+            gap: 10px; /* Space between spinner and text */
+        }
+
+        /* Spinner animation */
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* Keyframe animation for spinning */
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>Z-Score & T-Score Calculator</h1>
+            <h2>Developed by Dr. Mazen Badawy – Doctorate of English Teaching and Testing</h2>
+        </header>
+
+        <div class="upload-section">
+            <div class="file-input-wrapper">
+                <input type="file" id="fileInput" class="file-input" accept=".xlsx" />
+                <label for="fileInput" class="file-input-button">
+                    📊 Upload XLSX File
+                </label>
+            </div>
+            <div class="file-info" id="fileInfo">No file chosen</div>
+
+            <div class="level-select-group">
+                <label for="levelSelect">Number of Levels:</label>
+                <select id="levelSelect">
+                    <option value="3">3 Levels (High, Intermediate, Low)</option>
+                    <option value="5" selected>5 Levels (Very High, High, Intermediate, Low, Very Low)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Message boxes for feedback -->
+        <div class="error-message" id="errorMessage"></div>
+        <div class="success-message" id="successMessage"></div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing your file...</p>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <div class="results-header">
+                <h3>Statistical Analysis Results</h3>
+                <div class="button-group">
+                    <button class="btn btn-copy" onclick="copyTable()">📋 Copy Table</button>
+                    <button class="btn btn-export" onclick="exportToExcel()">📁 Export to Excel</button>
+                </div>
+            </div>
+
+            <div class="stats-section" id="statsSection"></div>
+
+            <div class="table-container">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <!-- Headers will be dynamically inserted here -->
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Rows will be dynamically inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let originalRawData = null; // Stores the raw data from the XLSX file
+        let calculatedData = []; // Stores data with calculated Z-scores, T-scores, and Levels
+        let originalFileName = '';
+        let globalNumericalValues = []; // To store all numerical values from the sheet for overall stats
+        let currentSortColumn = null;
+        let currentSortDirection = 'asc'; // 'asc' or 'desc'
+
+        // Get references to HTML elements
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsTable = document.getElementById('resultsTable');
+        const tableBody = document.getElementById('tableBody');
+        const statsSection = document.getElementById('statsSection');
+        const levelSelect = document.getElementById('levelSelect');
+        const errorMessageDiv = document.getElementById('errorMessage');
+        const successMessageDiv = document.getElementById('successMessage');
+
+        // Event listener for file input change
+        fileInput.addEventListener('change', handleFile);
+        // New event listener for level select change
+        levelSelect.addEventListener('change', () => {
+            if (originalRawData) {
+                // If a file has already been processed, re-process data with new level setting
+                processData(originalRawData);
+                showSuccess(`Levels updated to ${levelSelect.value} levels!`);
+            } else {
+                showError('Please upload an XLSX file first to apply level settings.');
+            }
+        });
+
+
+        /**
+         * Handles the file input event. Reads the XLSX file and initiates processing.
+         * @param {Event} e - The change event object.
+         */
+        async function handleFile(e) {
+            const file = e.target.files[0];
+            if (!file) {
+                fileInfo.textContent = 'No file chosen';
+                resultsSection.style.display = 'none';
+                hideMessage(errorMessageDiv);
+                hideMessage(successMessageDiv);
+                return;
+            }
+
+            if (!file.name.toLowerCase().endsWith('.xlsx')) {
+                showError('Please select an XLSX file.');
+                return;
+            }
+
+            originalFileName = file.name.replace(/\.[^/.]+$/, "");
+            fileInfo.textContent = `Selected: ${file.name}`;
+            loading.style.display = 'flex'; // Show loading spinner
+            resultsSection.style.display = 'none'; // Hide results section
+            hideMessage(errorMessageDiv);
+            hideMessage(successMessageDiv);
+
+            const reader = new FileReader();
+
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+
+                    // Store rawData globally so it can be re-processed on level change
+                    originalRawData = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+
+                    if (originalRawData.length === 0 || originalRawData[0].length === 0) {
+                        throw new Error('The uploaded XLSX file is empty or contains no data.');
+                    }
+
+                    processData(originalRawData);
+                    showSuccess(`Successfully processed ${file.name}!`);
+
+                } catch (error) {
+                    showError('Error reading file: ' + error.message);
+                    console.error("Error reading file:", error);
+                } finally {
+                    loading.style.display = 'none'; // Hide loading spinner
+                }
+            };
+
+            reader.onerror = function(e) {
+                showError(`Error reading the file: ${e.target.error.name}`);
+                loading.style.display = 'none';
+                console.error("FileReader error:", e.target.error);
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        /**
+         * Processes the raw data from the XLSX file to calculate Z-scores, T-scores, and levels.
+         * @param {Array<Array<any>>} rawData - The raw data from the XLSX sheet.
+         */
+        function processData(rawData) {
+            const headers = rawData[0]; // First row contains headers
+            const dataRows = rawData.slice(1); // Remaining rows are the actual data
+
+            calculatedData = []; // Reset calculated data
+            globalNumericalValues = []; // Reset global numerical values for overall stats
+
+            // Identify numerical columns and extract values for per-column stats
+            const numericalColsInfo = {}; // Stores { header: [values], ... }
+            headers.forEach((header, colIndex) => {
+                const columnValues = [];
+                dataRows.forEach(row => {
+                    const value = row[colIndex];
+                    const numValue = (typeof value === 'number' && !isNaN(value)) ? value :
+                                     (typeof value === 'string' && !isNaN(parseFloat(value))) ? parseFloat(value) : null;
+                    if (numValue !== null) {
+                        columnValues.push(numValue);
+                        globalNumericalValues.push(numValue); // Add to global list for overall stats
+                    }
+                });
+                // Only consider columns with enough data for statistical calculation
+                if (columnValues.length > 1) {
+                    numericalColsInfo[header] = columnValues;
+                }
+            });
+
+            // Calculate mean and standard deviation for identified numerical columns
+            const columnStats = {};
+            for (const header in numericalColsInfo) {
+                const values = numericalColsInfo[header];
+                const mean = calculateMean(values);
+                const stdDev = calculateStdDev(values, mean);
+                columnStats[header] = { mean, stdDev };
+            }
+
+            const numLevels = parseInt(levelSelect.value); // Get selected number of levels
+
+            // Iterate through original data rows to build the new calculatedData
+            dataRows.forEach((row, rowIndex) => {
+                const newRow = {};
+                // Add original values using their original header names
+                headers.forEach((header, colIndex) => {
+                    newRow[header] = row[colIndex];
+                });
+
+                // Add Z-score, T-score, and Level for numerical columns
+                for (const header in numericalColsInfo) {
+                    const originalValue = newRow[header]; // Use the value from the current row
+                    const stats = columnStats[header];
+
+                    // Only calculate if the original value is a number and stats are available
+                    if (typeof originalValue === 'number' && !isNaN(originalValue) && stats) {
+                        if (stats.stdDev !== 0) {
+                            const zScore = (originalValue - stats.mean) / stats.stdDev;
+                            const tScore = 50 + (10 * zScore);
+                            const level = determineLevel(zScore, numLevels);
+
+                            // Use specific headers for calculated values
+                            newRow[`${header} Z-Score`] = zScore;
+                            newRow[`${header} T-Score`] = tScore;
+                            newRow[`${header} Level`] = level;
+                        } else {
+                            // If standard deviation is 0, all values in this column are the same
+                            newRow[`${header} Z-Score`] = 'N/A (StdDev 0)';
+                            newRow[`${header} T-Score`] = 'N/A (StdDev 0)';
+                            newRow[`${header} Level`] = 'N/A (StdDev 0)';
+                        }
+                    } else {
+                        // If the original value is not numerical or stats not available for this column
+                        newRow[`${header} Z-Score`] = 'N/A';
+                        newRow[`${header} T-Score`] = 'N/A';
+                        newRow[`${header} Level`] = 'N/A';
+                    }
+                }
+                calculatedData.push(newRow);
+            });
+
+            displayResults();
+        }
+
+        /**
+         * Calculates the mean of an array of numbers.
+         * @param {number[]} arr - The array of numbers.
+         * @returns {number} The mean of the array, or 0 if empty.
+         */
+        function calculateMean(arr) {
+            if (!arr || arr.length === 0) return 0;
+            return arr.reduce((sum, val) => sum + val, 0) / arr.length;
+        }
+
+        /**
+         * Calculates the sample standard deviation of an array of numbers.
+         * @param {number[]} arr - The array of numbers.
+         * @param {number} mean - The pre-calculated mean.
+         * @returns {number} The sample standard deviation, or 0 if less than 2 elements.
+         */
+        function calculateStdDev(arr, mean) {
+            if (!arr || arr.length < 2) return 0;
+            const sumOfSquares = arr.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0);
+            return Math.sqrt(sumOfSquares / (arr.length - 1));
+        }
+
+        /**
+         * Calculates the mode(s) of an array of numbers.
+         * @param {number[]} arr - The array of numbers.
+         * @returns {number[]} An array of modes.
+         */
+        function calculateMode(arr) {
+            if (!arr || arr.length === 0) return ['N/A'];
+
+            const frequencyMap = {};
+            let maxFreq = 0;
+            arr.forEach(num => {
+                frequencyMap[num] = (frequencyMap[num] || 0) + 1;
+                if (frequencyMap[num] > maxFreq) {
+                    maxFreq = frequencyMap[num];
+                }
+            });
+
+            const modes = [];
+            for (const num in frequencyMap) {
+                if (frequencyMap[num] === maxFreq) {
+                    modes.push(Number(num)); // Convert back to number if keys are stringified
+                }
+            }
+            // If all numbers appear with the same frequency (e.g., all unique), there's no clear mode.
+            // In such cases, we might return 'No clear mode' or all numbers. For this context,
+            // if maxFreq is 1 and all values are unique, it implies no repeating mode.
+            if (maxFreq === 1 && arr.length > 1) {
+                return ['No clear mode'];
+            }
+            return modes.sort((a,b) => a-b); // Sort for consistent output
+        }
+
+        /**
+         * Determines the descriptive level based on a Z-score and the number of levels.
+         * @param {number} zScore - The calculated Z-score.
+         * @param {number} numLevels - The desired number of levels (3 or 5).
+         * @returns {string} The corresponding level (e.g., "High", "Intermediate").
+         */
+        function determineLevel(zScore, numLevels) {
+            if (typeof zScore !== 'number' || isNaN(zScore)) {
+                return 'N/A';
+            }
+
+            if (numLevels === 3) {
+                if (zScore > 0.67) {
+                    return 'High';
+                } else if (zScore >= -0.67) {
+                    return 'Intermediate';
+                } else {
+                    return 'Low';
+                }
+            } else if (numLevels === 5) {
+                if (zScore > 1.28) {
+                    return 'Very High';
+                } else if (zScore > 0.52) {
+                    return 'High';
+                } else if (zScore >= -0.52) {
+                    return 'Intermediate';
+                } else if (zScore >= -1.28) {
+                    return 'Low';
+                } else {
+                    return 'Very Low';
+                }
+            }
+            return 'N/A';
+        }
+
+        /**
+         * Displays the calculated results in the HTML table and statistics cards.
+         */
+        function displayResults() {
+            // Display overall statistics (if there's enough data)
+            statsSection.innerHTML = ''; // Clear previous stats
+            if (globalNumericalValues.length > 0) {
+                const overallMean = calculateMean(globalNumericalValues);
+                const overallStdDev = calculateStdDev(globalNumericalValues, overallMean);
+                const overallMode = calculateMode(globalNumericalValues);
+
+                statsSection.innerHTML = `
+                    <div class="stat-card">
+                        <h4>Data Points</h4>
+                        <div class="stat-value">${globalNumericalValues.length}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Mean (Overall)</h4>
+                        <div class="stat-value">${overallMean.toFixed(2)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Std Dev (Overall)</h4>
+                        <div class="stat-value">${overallStdDev.toFixed(2)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Min Value (Overall)</h4>
+                        <div class="stat-value">${Math.min(...globalNumericalValues)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Max Value (Overall)</h4>
+                        <div class="stat-value">${Math.max(...globalNumericalValues)}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Mode (Overall)</h4>
+                        <div class="stat-value">${overallMode.join(', ')}</div>
+                    </div>
+                `;
+            } else {
+                 statsSection.innerHTML = `<p style="text-align:center; color:#555; font-style:italic; padding: 20px;">No overall numerical data to show statistics.</p>`;
+            }
+
+            // Render the table
+            renderTable(calculatedData);
+
+            resultsSection.style.display = 'block'; // Show the results section
+        }
+
+        /**
+         * Renders the data into the HTML table.
+         * @param {Object[]} data - The array of objects to display in the table.
+         */
+        function renderTable(data) {
+            const theadRow = resultsTable.querySelector('thead tr');
+            theadRow.innerHTML = ''; // Clear existing headers
+            tableBody.innerHTML = ''; // Clear existing rows
+
+            if (data.length === 0) {
+                return; // No data to render table
+            }
+
+            // Get all unique headers from the first processed row
+            const allHeaders = Object.keys(data[0]);
+
+            // Create table headers
+            allHeaders.forEach(header => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                th.classList.add('sortable');
+                th.setAttribute('data-column', header); // Store original header name for sorting
+
+                const sortIcon = document.createElement('span');
+                sortIcon.classList.add('sort-icon');
+                th.appendChild(sortIcon);
+
+                // Add click listener for sorting
+                th.addEventListener('click', () => {
+                    sortTable(header);
+                });
+
+                // Set initial sort indicator
+                if (header === currentSortColumn) {
+                    th.classList.add(currentSortDirection);
+                }
+
+                theadRow.appendChild(th);
+            });
+
+            // Populate table rows
+            data.forEach(rowData => {
+                const tr = document.createElement('tr');
+                allHeaders.forEach(header => {
+                    const td = document.createElement('td');
+                    let value = rowData[header];
+                    // Format numbers to 4 decimal places for display, if they are numbers
+                    if (typeof value === 'number' && !isNaN(value)) {
+                        td.textContent = value.toFixed(4);
+                    } else if (value !== undefined) {
+                        td.textContent = value;
+                    } else {
+                        td.textContent = ''; // Handle undefined values
+                    }
+                    tr.appendChild(td);
+                });
+                tableBody.appendChild(tr);
+            });
+        }
+
+        /**
+         * Sorts the calculatedData array and re-renders the table.
+         * @param {string} columnName - The name of the column to sort by.
+         */
+        function sortTable(columnName) {
+            // Determine new sort direction
+            if (currentSortColumn === columnName) {
+                currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortColumn = columnName;
+                currentSortDirection = 'asc';
+            }
+
+            // Sort the data
+            calculatedData.sort((a, b) => {
+                const valA = a[columnName];
+                const valB = b[columnName];
+
+                // Handle numbers
+                if (typeof valA === 'number' && typeof valB === 'number') {
+                    return currentSortDirection === 'asc' ? valA - valB : valB - valA;
+                }
+                // Handle strings or mixed types (convert to string for comparison)
+                const strA = String(valA);
+                const strB = String(valB);
+                return currentSortDirection === 'asc' ? strA.localeCompare(strB) : strB.localeCompare(strA);
+            });
+
+            // Re-render the table with sorted data
+            renderTable(calculatedData);
+        }
+
+        /**
+         * Copies the content of the results table to the clipboard.
+         */
+        function copyTable() {
+            if (calculatedData.length === 0) {
+                showError('No data to copy. Please process a file first.');
+                return;
+            }
+
+            const table = document.getElementById('resultsTable');
+            let textToCopy = '';
+
+            // Get headers from the displayed table
+            const headerCells = table.querySelectorAll('thead th');
+            headerCells.forEach((th, index) => {
+                // Exclude the sort icon from the copied text
+                let headerText = th.cloneNode(true);
+                const icon = headerText.querySelector('.sort-icon');
+                if (icon) icon.remove();
+                textToCopy += headerText.textContent.trim() + (index < headerCells.length - 1 ? '\t' : '');
+            });
+            textToCopy += '\n'; // New line after headers
+
+            // Get row data from the displayed table
+            const rowElements = table.querySelectorAll('tbody tr');
+            rowElements.forEach(row => {
+                const cellElements = row.querySelectorAll('td');
+                cellElements.forEach((td, index) => {
+                    textToCopy += td.textContent + (index < cellElements.length - 1 ? '\t' : '');
+                });
+                textToCopy += '\n'; // New line after each row
+            });
+
+            // Use document.execCommand('copy') for better iframe compatibility
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = 0;
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showSuccess('Table data copied to clipboard!');
+            } catch (err) {
+                showError('Failed to copy data. Your browser might not support this feature or require a more direct interaction.');
+                console.error('Failed to copy text: ', err);
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+
+        /**
+         * Exports the calculated data to an XLSX file.
+         */
+        function exportToExcel() {
+            if (calculatedData.length === 0) {
+                showError('No data to export. Please process a file first.');
+                return;
+            }
+
+            // The calculatedData is already in a suitable JSON format for XLSX.utils.json_to_sheet
+            const ws = XLSX.utils.json_to_sheet(calculatedData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Calculated_Scores_Levels");
+
+            const fileName = `${originalFileName}_ZT_Scores_Levels.xlsx`;
+            XLSX.writeFile(wb, fileName);
+
+            showSuccess(`Results exported as ${fileName}!`);
+        }
+
+        /**
+         * Displays an error message.
+         * @param {string} message - The message to display.
+         */
+        function showError(message) {
+            hideMessage(successMessageDiv); // Hide success message if visible
+            errorMessageDiv.textContent = message;
+            errorMessageDiv.style.display = 'block';
+            // Auto-hide after 5 seconds
+            setTimeout(() => hideMessage(errorMessageDiv), 5000);
+        }
+
+        /**
+         * Displays a success message.
+         * @param {string} message - The message to display.
+         */
+        function showSuccess(message) {
+            hideMessage(errorMessageDiv); // Hide error message if visible
+            successMessageDiv.textContent = message;
+            successMessageDiv.style.display = 'block';
+            // Auto-hide after 3 seconds
+            setTimeout(() => hideMessage(successMessageDiv), 3000);
+        }
+
+        /**
+         * Hides a message box.
+         * @param {HTMLElement} messageBox - The message box element to hide.
+         */
+        function hideMessage(messageBox) {
+            messageBox.style.display = 'none';
+            messageBox.textContent = ''; // Clear content when hidden
+        }
+    </script>
+</body>
+</html>
